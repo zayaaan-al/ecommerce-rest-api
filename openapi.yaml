@@ -1,0 +1,104 @@
+openapi: 3.0.3
+info:
+  title: E-commerce REST API
+  version: 1.0.0
+  description: E-commerce API with JWT authentication, nested categories, catalog filtering, and stock-safe orders.
+servers:
+  - url: http://localhost:4000/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      security: []
+      summary: Register a customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses: { '201': { description: Created }, '400': { $ref: '#/components/responses/ValidationError' } }
+  /auth/login:
+    post:
+      security: []
+      summary: Authenticate a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses: { '200': { description: Authenticated }, '401': { description: Invalid credentials } }
+  /users/me:
+    get: { summary: Get current profile, responses: { '200': { description: Profile } } }
+    patch:
+      summary: Update current profile
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } }
+      responses: { '200': { description: Updated } }
+  /categories:
+    get: { security: [], summary: List categories, responses: { '200': { description: Categories } } }
+    post:
+      summary: Create a category (admin)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CategoryRequest' } } }
+      responses: { '201': { description: Created } }
+  /categories/tree:
+    get: { security: [], summary: Return the full category hierarchy, responses: { '200': { description: Category tree } } }
+  /products:
+    get:
+      security: []
+      summary: Search and paginate active products
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: minPrice, in: query, schema: { type: number } }
+        - { name: maxPrice, in: query, schema: { type: number } }
+        - { name: sort, in: query, schema: { type: string, enum: [newest, price_asc, price_desc, name_asc, name_desc] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses: { '200': { description: Product page } }
+  /orders:
+    get: { summary: List own orders (or all orders for admin), responses: { '200': { description: Orders } } }
+    post:
+      summary: Place an order
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OrderRequest' } } }
+      responses: { '201': { description: Created }, '409': { description: Insufficient stock } }
+  /orders/{id}:
+    get:
+      summary: Get an order subject to ownership rules
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Order } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties: { name: { type: string }, email: { type: string, format: email }, password: { type: string, minLength: 8 } }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties: { email: { type: string, format: email }, password: { type: string } }
+    CategoryRequest:
+      type: object
+      required: [name]
+      properties: { name: { type: string }, parent: { type: string, nullable: true } }
+    OrderRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [productId, quantity]
+            properties: { productId: { type: string }, quantity: { type: integer, minimum: 1 } }
+  responses:
+    ValidationError: { description: Validation error }

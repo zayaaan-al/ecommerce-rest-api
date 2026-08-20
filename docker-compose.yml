@@ -1,0 +1,24 @@
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+  api:
+    build: .
+    depends_on:
+      - mongo
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGO_URI: mongodb://mongo:27017/ecommerce_api?replicaSet=rs0
+      JWT_SECRET: change-this-in-production
+      JWT_EXPIRES_IN: 1d
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: Admin123!
+volumes:
+  mongo_data:
